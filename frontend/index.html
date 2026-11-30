@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Генератор графиков</title>
+</head>
+<body>
+    <main>
+        <h1>Генератор графиков</h1>
+
+        <h2>Настройки графика</h2>
+        <form id="settings" action="/graph_parameters" method="post" inert>
+            <p>
+                <label for="width">Ширина, пикс.</label>
+                <input id="width" name="width" type="number" min="1" max="2000" required>
+                <label for="height">Высота, пикс.</label>
+                <input id="height" name="height" type="number" min="1" max="2000" required>
+            </p>
+
+            <p>
+                <label for="x-min">X от</label>
+                <input id="x-min" name="xMin" type="number" step="any" required>
+                <label for="x-max">X до</label>
+                <input id="x-max" name="xMax" type="number" step="any" required>
+            </p>
+
+            <p>
+                <label for="y-min">Y от</label>
+                <input id="y-min" name="yMin" type="number" step="any" required>
+                <label for="y-max">Y до</label>
+                <input id="y-max" name="yMax" type="number" step="any" required>
+            </p>
+
+            <p>
+                <input id="show-grid" name="show" type="checkbox">
+                <label for="show-grid">Показать сетку</label>
+            </p>
+
+            <button type="submit">Сохранить настройки</button>
+        </form>
+
+        <p id="scale" role="status"></p>
+
+        <nav aria-label="График и данные">
+            <a href="/graph_image">Посмотреть график</a>
+            <a href="/graph_parameters">Посмотреть настройки</a>
+            <a href="/graph_primitives">Посмотреть примитивы</a>
+        </nav>
+    </main>
+
+    <script>
+        const form = document.querySelector('#settings');
+        const scale = document.querySelector('#scale');
+
+        fetch('/graph_parameters', {cache: 'no-store'})
+            .then(response => {
+                if (!response.ok) throw new Error();
+                return response.json();
+            })
+            .then(graph => {
+                const values = {width: graph.width, height: graph.height, ...graph.limits};
+                for (const name in values) form.elements[name].value = values[name];
+                form.elements.show.checked = graph.grid.show;
+                scale.textContent = `Масштаб (px на единицу) — X ${graph.scaleX.toFixed(2)}, Y ${graph.scaleY.toFixed(2)}`;
+                form.inert = false;
+            })
+            .catch(() => {
+                scale.textContent = 'Не удалось загрузить настройки. Обновите страницу.';
+            });
+    </script>
+</body>
+</html>
