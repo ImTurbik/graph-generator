@@ -235,12 +235,6 @@ class Graph {
             const x = this.convertX(primitive.x);
             const y = this.convertY(primitive.y);
             switch(primitive.type){
-                case "p":
-                    ctx.beginPath();
-                    ctx.fillStyle = '#000000';
-                    ctx.arc(x, y, 4, 0, Math.PI * 2);
-                    ctx.fill();
-                    break;
                 case "l":
                     const secondP = this.primitives.find(p => p.id === primitive.link);
                     if (secondP && secondP.id > primitive.id){
@@ -262,12 +256,16 @@ class Graph {
                 default:
                     break;
             }
-            if (this.showDebug && Number.isFinite(y) && (primitive.type !== 'f' || primitive.id % 40 === 0)){
-                ctx.beginPath();
-                ctx.fillStyle = '#000000';
-                ctx.arc(x, y, 4, 0, Math.PI * 2);
-                ctx.fill();
+            if (primitive.type === 'f' && (!this.showDebug || primitive.id % 40 !== 0)) continue;
+            if (!Number.isFinite(y)) continue;
 
+            ctx.beginPath();
+            ctx.fillStyle = '#000000';
+            const radius = primitive.type === 'l' ? 3 : 4;
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (this.showDebug){
                 ctx.fillStyle = '#ff0000';
                 ctx.font = '10px Arial';
                 ctx.fillText(primitive.id, x + shiftId, y - shiftId);
