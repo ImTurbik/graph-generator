@@ -42,6 +42,36 @@
 
         <p id="scale" role="status"></p>
 
+        <h2>Примитивы</h2>
+        <form action="/graph_primitives" method="post">
+            <p>
+                <label>X <input name="x" type="number" step="any" required></label>
+                <label>Y <input name="y" type="number" step="any" required></label>
+                <button name="type" value="p">Добавить точку</button>
+            </p>
+        </form>
+
+        <form action="/graph_primitives" method="post">
+            <p>
+                <label>X1 <input name="x" type="number" step="any" required></label>
+                <label>Y1 <input name="y" type="number" step="any" required></label>
+                <label>X2 <input name="x2" type="number" step="any" required></label>
+                <label>Y2 <input name="y2" type="number" step="any" required></label>
+                <button name="type" value="l">Добавить отрезок</button>
+            </p>
+        </form>
+
+        <form action="/graph_primitives" method="post">
+            <p>
+                <label>y = <input name="formula" placeholder="sin(x) или x^2" maxlength="100" required></label>
+                <button name="type" value="f">Добавить функцию</button>
+            </p>
+        </form>
+
+        <form action="/graph_primitives/delete" method="post">
+            <ul id="primitives"></ul>
+        </form>
+
         <nav aria-label="График и данные">
             <a href="/graph_image">Посмотреть график</a>
             <a href="/graph_parameters">Посмотреть настройки</a>
@@ -52,6 +82,31 @@
     <script>
         const form = document.querySelector('#settings');
         const scale = document.querySelector('#scale');
+        const list = document.querySelector('#primitives');
+
+        function showPrimitives(primitives){
+            for (const point of primitives){
+                if (point.type === 'f' && !point.formula) continue;
+                if (point.type === 'l' && point.id > point.link) continue;
+
+                const item = document.createElement('li');
+                if (point.type === 'p'){
+                    item.textContent = `Точка (${point.x}, ${point.y}) `;
+                } else if (point.type === 'l'){
+                    const end = primitives.find(p => p.id === point.link);
+                    item.textContent = `Отрезок (${point.x}, ${point.y}) — (${end.x}, ${end.y}) `;
+                } else {
+                    item.textContent = `Функция y = ${point.formula} `;
+                }
+
+                const button = document.createElement('button');
+                button.name = 'id';
+                button.value = point.id;
+                button.textContent = 'Удалить';
+                item.append(button);
+                list.append(item);
+            }
+        }
 
         fetch('/graph_parameters', {cache: 'no-store'})
             .then(response => {
@@ -62,6 +117,7 @@
                 const values = {width: graph.width, height: graph.height, ...graph.limits};
                 for (const name in values) form.elements[name].value = values[name];
                 form.elements.show.checked = graph.grid.show;
+                showPrimitives(graph.primitives);
                 scale.textContent = `Масштаб (px на единицу) — X ${graph.scaleX.toFixed(2)}, Y ${graph.scaleY.toFixed(2)}`;
                 form.inert = false;
             })

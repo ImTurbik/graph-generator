@@ -67,20 +67,34 @@ class Graph {
         this.nextNumber += 2;
     }
 
-    createFunction(str){
-        const compiled = math.parse(str).compile();
+    createFunction(str, updating = false){
+        if (!str || str.length > 100) throw new Error('Неверная формула');
+        const formula = math.parse(str);
+        const functions = ['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'sqrt', 'abs', 'log', 'log10', 'exp'];
+        formula.traverse(node => {
+            if (node.isParenthesisNode ||
+                node.isConstantNode && Number.isFinite(node.value) ||
+                node.isSymbolNode && ['x', 'pi', 'e', ...functions].includes(node.name) ||
+                node.isOperatorNode && ['+', '-', '*', '/', '^'].includes(node.op) ||
+                node.isFunctionNode && node.fn.isSymbolNode && functions.includes(node.name)) return;
+            throw new Error('Неверная формула');
+        });
+        const compiled = formula.compile();
+        const points = [];
         const first = this.nextNumber;
         const {xMin, xMax} = this.limits;
         const count = Math.max(20, Math.ceil(this.width / 2));
         for (let i = 0; i <= count; i++){
             const x = i === count ? xMax : xMin + (xMax - xMin) * (i / count);
-            const y = Number(compiled.evaluate({x}));
-            this.primitives.push({x, y, id: this.nextNumber, link: this.nextNumber + 1, type: "f"});
-            this.nextNumber += 1;
+            const value = compiled.evaluate({x});
+            const y = Number.isFinite(value) ? value : NaN;
+            points.push({x, y, id: first + i, link: first + i + 1, type: "f"});
         }
-        if (this.nextNumber > first){
-            this.primitives[this.primitives.length - 1].link = first;
-        }
+        if (!updating && !points.some(point => Number.isFinite(point.y))) throw new Error('Нет значений');
+        points[0].formula = str;
+        points[count].link = first;
+        this.primitives.push(...points);
+        this.nextNumber += points.length;
     }
 
     deletePoint(id){
@@ -214,6 +228,7 @@ class Graph {
             const y = this.convertY(primitive.y);
             switch(primitive.type){
                 case "p":
+                    ctx.beginPath();
                     ctx.fillStyle = '#000000';
                     ctx.arc(x, y, 4, 0, Math.PI * 2);
                     ctx.fill();
@@ -229,7 +244,7 @@ class Graph {
                     break;
                 case "f":
                     const nextP = this.primitives.find(p => p.id === primitive.link);
-                    if (nextP && nextP.id > primitive.id){
+                    if (nextP && nextP.id > primitive.id && Number.isFinite(primitive.y) && Number.isFinite(nextP.y)){
                         ctx.beginPath();
                         ctx.moveTo(x, y);
                         ctx.lineTo(this.convertX(nextP.x), this.convertY(nextP.y));
@@ -294,17 +309,55 @@ app.post('/graph_parameters', express.urlencoded({extended: false}), function(re
         return response.status(400).sendFile(path.join(frontend, 'settings-error.html'));
     }
 
+    const updateFunctions = graph.width !== width || graph.limits.xMin !== xMin || graph.limits.xMax !== xMax;
     graph.width = width;
     graph.height = height;
     graph.limits = {xMin, xMax, yMin, yMax};
     graph.grid.show = show;
     graph.scaleX = scaleX;
     graph.scaleY = scaleY;
+    if (updateFunctions){
+        const functions = graph.primitives.filter(point => point.formula);
+        for (const point of functions){
+            graph.deletePoint(point.id);
+            graph.createFunction(point.formula, true);
+        }
+    }
     response.redirect('/');
 });
 
 app.get('/graph_primitives', function(request, response) {
     response.json(graph.getPrimitives());
+});
+
+app.post('/graph_primitives', express.urlencoded({extended: false}), function(request, response) {
+    const fields = request.body || {};
+    if (fields.type === 'f'){
+        try {
+            graph.createFunction(fields.formula.trim());
+        } catch {
+            return response.status(400).send('Проверьте формулу функции. <a href="/">Назад</a>');
+        }
+    } else {
+        const names = ['x', 'y', 'x2', 'y2'];
+        const [x, y, x2, y2] = names.map(name => {
+            const value = fields[name];
+            return typeof value === 'string' && value.trim() ? graph.roundingNumber(value) : NaN;
+        });
+        if (fields.type === 'p' && [x, y].every(Number.isFinite)){
+            graph.createPoint(x, y);
+        } else if (fields.type === 'l' && [x, y, x2, y2].every(Number.isFinite) && (x !== x2 || y !== y2)){
+            graph.createLine(x, y, x2, y2);
+        } else {
+            return response.status(400).send('Проверьте координаты. <a href="/">Назад</a>');
+        }
+    }
+    response.redirect('/');
+});
+
+app.post('/graph_primitives/delete', express.urlencoded({extended: false}), function(request, response) {
+    graph.deletePoint(Number(request.body?.id));
+    response.redirect('/');
 });
 
 app.get('/graph_primitives/points', function(request, response) {
@@ -320,12 +373,6 @@ app.get('/graph_primitives/functions', function(request, response) {
 });
 
 app.get('/graph_image', function(request, response) {
-
-    graph.clearPrimitives();
-
-    graph.createFunction("sin(x)");
-    graph.createPoint(6, 4);
-    graph.createLine(-8, 8, -4, -6);
 
     const image = graph.drawGraph();
     response.setHeader('Content-Type', 'image/png');
