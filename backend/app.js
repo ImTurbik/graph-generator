@@ -128,6 +128,11 @@ class Graph {
         }
     }
 
+    clearPrimitives() {
+        this.primitives = [];
+        this.nextNumber = 1;
+    }
+
     convertX(x){
         return (x - this.limits.xMin) * this.scaleX;
     }
@@ -209,6 +214,9 @@ class Graph {
             const y = this.convertY(primitive.y);
             switch(primitive.type){
                 case "p":
+                    ctx.fillStyle = '#000000';
+                    ctx.arc(x, y, 4, 0, Math.PI * 2);
+                    ctx.fill();
                     break;
                 case "l":
                     const secondP = this.primitives.find(p => p.id === primitive.link);
@@ -233,13 +241,15 @@ class Graph {
             }
             if (primitive.type !== 'f' || primitive.id % 40 === 0){
             ctx.beginPath();
-            ctx.fillStyle = '#000000';
-            ctx.arc(x, y, 4, 0, Math.PI * 2);
-            ctx.fill();
 
-            ctx.fillStyle = '#ff0000';
-            ctx.font = '10px Arial';
-            ctx.fillText(primitive.id, x + shiftId, y - shiftId);
+
+            // ctx.fillStyle = '#000000';
+            // ctx.arc(x, y, 4, 0, Math.PI * 2);
+            // ctx.fill();
+
+            // ctx.fillStyle = '#ff0000';
+            // ctx.font = '10px Arial';
+            // ctx.fillText(primitive.id, x + shiftId, y - shiftId);
             }
         }
     }
@@ -256,8 +266,6 @@ class Graph {
 }
 
 const graph = new Graph();
-graph.createFunction("sin(x)");
-graph.createFunction("cos(x)");
 
 const frontend = path.join(__dirname, '..', 'frontend');
 
@@ -312,6 +320,13 @@ app.get('/graph_primitives/functions', function(request, response) {
 });
 
 app.get('/graph_image', function(request, response) {
+
+    graph.clearPrimitives();
+
+    graph.createFunction("sin(x)");
+    graph.createPoint(6, 4);
+    graph.createLine(-8, 8, -4, -6);
+
     const image = graph.drawGraph();
     response.setHeader('Content-Type', 'image/png');
     response.send(image);
