@@ -21,8 +21,9 @@ class Graph {
             this.primitives = [];
 
             this.nextNumber = 1;
+            this.showDebug = false;
 
-            this.width = 800;
+            this.width = 1200;
             this.height = 800;
 
             this.grid = {
@@ -30,8 +31,8 @@ class Graph {
             };
 
             this.limits = {
-                xMin: -10,
-                xMax: 10,
+                xMin: -15,
+                xMax: 15,
                 yMin: -10,
                 yMax: 10
             }
@@ -40,21 +41,12 @@ class Graph {
             this.scaleY = this.height / (this.limits.yMax - this.limits.yMin);
     }
 
-    roundingNumber(num){
-        return Number(Number(num).toPrecision(2));
-    }
-
     getPrimitives(type){
-        const primitives = type ? this.primitives.filter(point => point.type === type) : this.primitives;
-        return primitives.map(point => ({
-            ...point,
-            x: this.roundingNumber(point.x),
-            y: this.roundingNumber(point.y)
-        }));
+        return type ? this.primitives.filter(point => point.type === type) : this.primitives;
     }
 
     createPoint(x, y){
-        this.primitives.push({x: this.roundingNumber(x), y: this.roundingNumber(y), id: this.nextNumber, link: 0, type: "p"});
+        this.primitives.push({x: x, y: y, id: this.nextNumber, link: 0, type: "p"});
         this.nextNumber += 1;
     }
 
@@ -62,21 +54,41 @@ class Graph {
         if (x1 === x2 && y1 === y2){
             return;
         }
-        this.primitives.push({x: this.roundingNumber(x1), y: this.roundingNumber(y1), id: this.nextNumber, link: this.nextNumber + 1, type: "l"});
-        this.primitives.push({x: this.roundingNumber(x2), y: this.roundingNumber(y2), id: this.nextNumber + 1, link: this.nextNumber, type: "l"});
+        this.primitives.push({x: x1, y: y1, id: this.nextNumber, link: this.nextNumber + 1, type: "l"});
+        this.primitives.push({x: x2, y: y2, id: this.nextNumber + 1, link: this.nextNumber, type: "l"});
         this.nextNumber += 2;
+    }
+
+    lineVisible(x1, y1, x2, y2){
+        const {xMin, xMax, yMin, yMax} = this.limits;
+        const left = Math.max(xMin, Math.min(x1, x2));
+        const right = Math.min(xMax, Math.max(x1, x2));
+        if (left > right) return false;
+
+        // У вертикального отрезка достаточно проверить границы по Y.
+        if (x1 === x2){
+            return Math.max(y1, y2) >= yMin && Math.min(y1, y2) <= yMax;
+        }
+
+        // Находим высоту отрезка на левом и правом краях видимой части.
+        const k = (y2 - y1) / (x2 - x1);
+        const yLeft = y1 + k * (left - x1);
+        const yRight = y1 + k * (right - x1);
+        return Math.max(yLeft, yRight) >= yMin && Math.min(yLeft, yRight) <= yMax;
     }
 
     createFunction(str, updating = false){
         if (!str || str.length > 100) throw new Error('Неверная формула');
         const formula = math.parse(str);
         const functions = ['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'sqrt', 'abs', 'log', 'log10', 'exp'];
+        // Проверяем каждую часть формулы перед вычислением.
         formula.traverse(node => {
-            if (node.isParenthesisNode ||
-                node.isConstantNode && Number.isFinite(node.value) ||
-                node.isSymbolNode && ['x', 'pi', 'e', ...functions].includes(node.name) ||
-                node.isOperatorNode && ['+', '-', '*', '/', '^'].includes(node.op) ||
-                node.isFunctionNode && node.fn.isSymbolNode && functions.includes(node.name)) return;
+            if (node.isParenthesisNode) return;
+            if (node.isConstantNode && Number.isFinite(node.value)) return;
+            if (node.isOperatorNode && ['+', '-', '*', '/', '^'].includes(node.op)) return;
+            if (node.isSymbolNode && ['x', 'pi', 'e'].includes(node.name)) return;
+            if (node.isSymbolNode && functions.includes(node.name)) return;
+            if (node.isFunctionNode && node.fn.isSymbolNode && functions.includes(node.name)) return;
             throw new Error('Неверная формула');
         });
         const compiled = formula.compile();
@@ -159,12 +171,8 @@ class Graph {
         const xAxis = this.convertX(0);
         const yAxis = this.convertY(0);
 
-        if (!this.grid.show){
-            return;
-        }
-
         ctx.beginPath();
-        ctx.strokeStyle = '#808080';
+        ctx.strokeStyle = '#d6dbe2';
         ctx.lineWidth = 1;
         ctx.font = '12px Arial';
         ctx.textAlign = 'left';
@@ -198,7 +206,7 @@ class Graph {
             }
         }
 
-        ctx.stroke();
+        if (this.grid.show) ctx.stroke();
         ctx.beginPath();
         ctx.strokeStyle = '#000000';
         ctx.lineWidth = 2;
@@ -254,17 +262,15 @@ class Graph {
                 default:
                     break;
             }
-            if (primitive.type !== 'f' || primitive.id % 40 === 0){
-            ctx.beginPath();
+            if (this.showDebug && Number.isFinite(y) && (primitive.type !== 'f' || primitive.id % 40 === 0)){
+                ctx.beginPath();
+                ctx.fillStyle = '#000000';
+                ctx.arc(x, y, 4, 0, Math.PI * 2);
+                ctx.fill();
 
-
-            // ctx.fillStyle = '#000000';
-            // ctx.arc(x, y, 4, 0, Math.PI * 2);
-            // ctx.fill();
-
-            // ctx.fillStyle = '#ff0000';
-            // ctx.font = '10px Arial';
-            // ctx.fillText(primitive.id, x + shiftId, y - shiftId);
+                ctx.fillStyle = '#ff0000';
+                ctx.font = '10px Arial';
+                ctx.fillText(primitive.id, x + shiftId, y - shiftId);
             }
         }
     }
@@ -286,9 +292,14 @@ const frontend = path.join(__dirname, '..', 'frontend');
 
 app.use(express.static(frontend));
 
-app.get('/graph_parameters', function(request, response) {
+function sendGraph(request, response){
+    if (request.method === 'POST' && request.get('Accept') !== 'application/json'){
+        return response.redirect('/');
+    }
     response.json({...graph, primitives: graph.getPrimitives()});
-});
+}
+
+app.get('/graph_parameters', sendGraph);
 
 app.post('/graph_parameters', express.urlencoded({extended: false}), function(request, response) {
     const fields = request.body || {};
@@ -303,10 +314,17 @@ app.post('/graph_parameters', express.urlencoded({extended: false}), function(re
     const scaleX = width / xRange;
     const scaleY = height / yRange;
 
-    if (![width, height].every(size => Number.isInteger(size) && size >= 1 && size <= 2000) ||
-        ![xMin, xMax, yMin, yMax, scaleX, scaleY].every(Number.isFinite) ||
-        xRange <= 0 || yRange <= 0 || scaleX <= 0 || scaleY <= 0){
-        return response.status(400).sendFile(path.join(frontend, 'settings-error.html'));
+    if (![width, height].every(size => Number.isInteger(size) && size >= 1 && size <= 2000)){
+        return response.status(400).send('Ширина и высота должны быть целыми числами от 1 до 2000.');
+    }
+    if (![xMin, xMax, yMin, yMax].every(value => Math.abs(value) <= 1000000)){
+        return response.status(400).send('Введите границы осей от −1 000 000 до 1 000 000.');
+    }
+    if (xRange <= 0 || yRange <= 0){
+        return response.status(400).send('На каждой оси значение «от» должно быть меньше значения «до».');
+    }
+    if (xRange < 0.000001 || yRange < 0.000001){
+        return response.status(400).send('Интервал на каждой оси должен быть не меньше 0,000001.');
     }
 
     const updateFunctions = graph.width !== width || graph.limits.xMin !== xMin || graph.limits.xMax !== xMax;
@@ -314,6 +332,7 @@ app.post('/graph_parameters', express.urlencoded({extended: false}), function(re
     graph.height = height;
     graph.limits = {xMin, xMax, yMin, yMax};
     graph.grid.show = show;
+    graph.showDebug = fields.showDebug === 'on';
     graph.scaleX = scaleX;
     graph.scaleY = scaleY;
     if (updateFunctions){
@@ -323,7 +342,7 @@ app.post('/graph_parameters', express.urlencoded({extended: false}), function(re
             graph.createFunction(point.formula, true);
         }
     }
-    response.redirect('/');
+    sendGraph(request, response);
 });
 
 app.get('/graph_primitives', function(request, response) {
@@ -336,28 +355,44 @@ app.post('/graph_primitives', express.urlencoded({extended: false}), function(re
         try {
             graph.createFunction(fields.formula.trim());
         } catch {
-            return response.status(400).send('Проверьте формулу функции. <a href="/">Назад</a>');
+            return response.status(400).send('Проверьте формулу и её область определения. Пример — sin(x).');
         }
     } else {
         const names = ['x', 'y', 'x2', 'y2'];
         const [x, y, x2, y2] = names.map(name => {
             const value = fields[name];
-            return typeof value === 'string' && value.trim() ? graph.roundingNumber(value) : NaN;
+            return typeof value === 'string' && value.trim() ? Number(value) : NaN;
         });
-        if (fields.type === 'p' && [x, y].every(Number.isFinite)){
+        const {xMin, xMax, yMin, yMax} = graph.limits;
+        const coords = fields.type === 'p' ? [x, y] : [x, y, x2, y2];
+        if (!coords.every(value => Math.abs(value) <= 1000000)){
+            return response.status(400).send('Введите координаты от −1 000 000 до 1 000 000.');
+        }
+        if (fields.type === 'p'){
+            if (x < xMin || x > xMax || y < yMin || y > yMax){
+                return response.status(400).send('Точка за пределами графика. Измените координаты или границы осей.');
+            }
             graph.createPoint(x, y);
-        } else if (fields.type === 'l' && [x, y, x2, y2].every(Number.isFinite) && (x !== x2 || y !== y2)){
+        } else if (fields.type === 'l'){
+            if (x === x2 && y === y2){
+                return response.status(400).send('Концы отрезка должны отличаться.');
+            }
+            if (!graph.lineVisible(x, y, x2, y2)){
+                return response.status(400).send('Отрезок за пределами графика. Измените координаты или границы осей.');
+            }
             graph.createLine(x, y, x2, y2);
         } else {
-            return response.status(400).send('Проверьте координаты. <a href="/">Назад</a>');
+            return response.status(400).send('Неизвестный тип примитива.');
         }
     }
-    response.redirect('/');
+    sendGraph(request, response);
 });
 
 app.post('/graph_primitives/delete', express.urlencoded({extended: false}), function(request, response) {
-    graph.deletePoint(Number(request.body?.id));
-    response.redirect('/');
+    if (!graph.deletePoint(Number(request.body?.id))){
+        return response.status(404).send('Примитив не найден. Обновите страницу.');
+    }
+    sendGraph(request, response);
 });
 
 app.get('/graph_primitives/points', function(request, response) {

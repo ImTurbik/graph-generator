@@ -4,126 +4,85 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Генератор графиков</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
 </head>
 <body>
+    <h1>Генератор графиков</h1>
     <main>
-        <h1>Генератор графиков</h1>
+        <section id="controls" inert>
+            <h2>Настройки графика</h2>
+            <form id="settings" action="/graph_parameters" method="post">
+                <p>
+                    <label for="width">Ширина, пикс.</label>
+                    <input id="width" name="width" type="number" min="1" max="2000" required>
+                    <label for="height">Высота, пикс.</label>
+                    <input id="height" name="height" type="number" min="1" max="2000" required>
+                </p>
 
-        <h2>Настройки графика</h2>
-        <form id="settings" action="/graph_parameters" method="post" inert>
-            <p>
-                <label for="width">Ширина, пикс.</label>
-                <input id="width" name="width" type="number" min="1" max="2000" required>
-                <label for="height">Высота, пикс.</label>
-                <input id="height" name="height" type="number" min="1" max="2000" required>
-            </p>
+                <p>
+                    <label for="x-min">X от</label>
+                    <input id="x-min" name="xMin" type="number" step="any" required>
+                    <label for="x-max">X до</label>
+                    <input id="x-max" name="xMax" type="number" step="any" required>
+                </p>
 
-            <p>
-                <label for="x-min">X от</label>
-                <input id="x-min" name="xMin" type="number" step="any" required>
-                <label for="x-max">X до</label>
-                <input id="x-max" name="xMax" type="number" step="any" required>
-            </p>
+                <p>
+                    <label for="y-min">Y от</label>
+                    <input id="y-min" name="yMin" type="number" step="any" required>
+                    <label for="y-max">Y до</label>
+                    <input id="y-max" name="yMax" type="number" step="any" required>
+                </p>
 
-            <p>
-                <label for="y-min">Y от</label>
-                <input id="y-min" name="yMin" type="number" step="any" required>
-                <label for="y-max">Y до</label>
-                <input id="y-max" name="yMax" type="number" step="any" required>
-            </p>
+                <p>
+                    <label><input id="show-grid" name="show" type="checkbox"> Показать сетку</label>
+                    <label><input name="showDebug" type="checkbox"> Отладочные точки</label>
+                </p>
+                <div id="settings-error" role="alert"></div>
+            </form>
 
-            <p>
-                <input id="show-grid" name="show" type="checkbox">
-                <label for="show-grid">Показать сетку</label>
-            </p>
+            <h2>Добавить примитив</h2>
+            <form action="/graph_primitives" method="post">
+                <p>
+                    <label>X <input name="x" type="number" step="any" required></label>
+                    <label>Y <input name="y" type="number" step="any" required></label>
+                    <button name="type" value="p">Точка</button>
+                </p>
+            </form>
 
-            <button type="submit">Сохранить настройки</button>
-        </form>
+            <form action="/graph_primitives" method="post">
+                <p>
+                    <label>X1 <input name="x" type="number" step="any" required></label>
+                    <label>Y1 <input name="y" type="number" step="any" required></label>
+                    <label>X2 <input name="x2" type="number" step="any" required></label>
+                    <label>Y2 <input name="y2" type="number" step="any" required></label>
+                    <button class="line-button" name="type" value="l">Отрезок</button>
+                </p>
+            </form>
 
-        <p id="scale" role="status"></p>
+            <form action="/graph_primitives" method="post">
+                <p>
+                    <label class="formula">y = <input name="formula" placeholder="sin(x) или x^2" maxlength="100" required></label>
+                    <button name="type" value="f">Функция</button>
+                </p>
+            </form>
 
-        <h2>Примитивы</h2>
-        <form action="/graph_primitives" method="post">
-            <p>
-                <label>X <input name="x" type="number" step="any" required></label>
-                <label>Y <input name="y" type="number" step="any" required></label>
-                <button name="type" value="p">Добавить точку</button>
-            </p>
-        </form>
+            <p id="error" role="alert"></p>
 
-        <form action="/graph_primitives" method="post">
-            <p>
-                <label>X1 <input name="x" type="number" step="any" required></label>
-                <label>Y1 <input name="y" type="number" step="any" required></label>
-                <label>X2 <input name="x2" type="number" step="any" required></label>
-                <label>Y2 <input name="y2" type="number" step="any" required></label>
-                <button name="type" value="l">Добавить отрезок</button>
-            </p>
-        </form>
+            <h2>На графике</h2>
+            <form action="/graph_primitives/delete" method="post">
+                <ul id="primitives"></ul>
+            </form>
+        </section>
 
-        <form action="/graph_primitives" method="post">
-            <p>
-                <label>y = <input name="formula" placeholder="sin(x) или x^2" maxlength="100" required></label>
-                <button name="type" value="f">Добавить функцию</button>
-            </p>
-        </form>
-
-        <form action="/graph_primitives/delete" method="post">
-            <ul id="primitives"></ul>
-        </form>
-
-        <nav aria-label="График и данные">
-            <a href="/graph_image">Посмотреть график</a>
-            <a href="/graph_parameters">Посмотреть настройки</a>
-            <a href="/graph_primitives">Посмотреть примитивы</a>
-        </nav>
+        <section id="preview">
+            <header>
+                <h2>График</h2>
+                <a href="/graph_image" target="_blank">Открыть в полном размере</a>
+            </header>
+            <img id="graph" alt="График">
+            <p id="scale"></p>
+        </section>
     </main>
-
-    <script>
-        const form = document.querySelector('#settings');
-        const scale = document.querySelector('#scale');
-        const list = document.querySelector('#primitives');
-
-        function showPrimitives(primitives){
-            for (const point of primitives){
-                if (point.type === 'f' && !point.formula) continue;
-                if (point.type === 'l' && point.id > point.link) continue;
-
-                const item = document.createElement('li');
-                if (point.type === 'p'){
-                    item.textContent = `Точка (${point.x}, ${point.y}) `;
-                } else if (point.type === 'l'){
-                    const end = primitives.find(p => p.id === point.link);
-                    item.textContent = `Отрезок (${point.x}, ${point.y}) — (${end.x}, ${end.y}) `;
-                } else {
-                    item.textContent = `Функция y = ${point.formula} `;
-                }
-
-                const button = document.createElement('button');
-                button.name = 'id';
-                button.value = point.id;
-                button.textContent = 'Удалить';
-                item.append(button);
-                list.append(item);
-            }
-        }
-
-        fetch('/graph_parameters', {cache: 'no-store'})
-            .then(response => {
-                if (!response.ok) throw new Error();
-                return response.json();
-            })
-            .then(graph => {
-                const values = {width: graph.width, height: graph.height, ...graph.limits};
-                for (const name in values) form.elements[name].value = values[name];
-                form.elements.show.checked = graph.grid.show;
-                showPrimitives(graph.primitives);
-                scale.textContent = `Масштаб (px на единицу) — X ${graph.scaleX.toFixed(2)}, Y ${graph.scaleY.toFixed(2)}`;
-                form.inert = false;
-            })
-            .catch(() => {
-                scale.textContent = 'Не удалось загрузить настройки. Обновите страницу.';
-            });
-    </script>
 </body>
 </html>
